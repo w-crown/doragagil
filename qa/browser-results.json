@@ -1,0 +1,23 @@
+[
+  {
+    "width": 320,
+    "pass": true,
+    "errors": 0,
+    "external_requests": 0,
+    "no_js": true
+  },
+  {
+    "width": 390,
+    "pass": true,
+    "errors": 0,
+    "external_requests": 0,
+    "no_js": true
+  },
+  {
+    "width": 1440,
+    "pass": true,
+    "errors": 0,
+    "external_requests": 0,
+    "no_js": true
+  }
+]
