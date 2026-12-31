@@ -35,6 +35,16 @@ function decisionOptions(d,slack=90){
  const both=calculate(d,{...i,manual:['gyeongpo','anmok']}).best;
  return [{id:'fast',label:'직행',r:fast,why:'정차 없음'},{id:'anmok',label:'안목해변',r:anmok,why:'AI '+(d.mentions['안목해변']?.count??0)+'/6 · 정차 25분'},{id:'scenic',label:'헌화로',r:coast,why:'해안도로 1.84km · 인접 명소 AI '+(d.mentions['정동심곡 바다부채길']?.count??0)+'/6'},{id:'both',label:'경포·안목',r:both,why:'직접 선택 · 정차 45분'}].filter(x=>x.r).map(x=>({...x,threshold:mins(x.r.delta),available:x.r.delta<=slack*60}));
 }
+function recommendPolicy(d,slack,goal){
+ const opts=decisionOptions(d,slack).filter(x=>x.available), fast=opts.find(x=>x.id==='fast')||null, anmok=opts.find(x=>x.id==='anmok')||null, scenic=opts.find(x=>x.id==='scenic')||null;
+ // Manual 경포·안목 intentionally not auto-ranked because GenRank exact-name match for 경포대 is zero.
+ const selected=goal==='fast'?fast:goal==='tour'?anmok||fast:scenic||anmok||fast;
+ if(!selected)return {choice:null,reason:'저장 경로 계산 결과가 없습니다.'};
+ let reason=selected.id==='scenic'?'풍경 우선: 공식 해안도로 1.84km 실제 통과 · 인접 관광지 AI '+(d.mentions['정동심곡 바다부채길']?.count??0)+'/6.':selected.id==='anmok'?'관광지 우선: 안목해변 정확명 AI '+(d.mentions['안목해변']?.count??0)+'/6 · 정차 25분.':goal==='fast'?'빠른 도착 우선: 경유 없는 저장 직행 노선.':'예산 내 자동 추천 관광지/풍경길이 없어 직행을 안내합니다.';
+ if(goal==='view'&&selected.id==='anmok')reason='풍경길 시간 부족: 예산 내 안목해변 AI '+(d.mentions['안목해변']?.count??0)+'/6를 대신 추천합니다.';
+ if(goal==='tour'&&selected.id==='fast')reason='예산 내 확인된 관광지 후보가 없어 직행을 안내합니다.';
+ return {choice:selected,reason}
+}
 function chunks(path,maxVia){if(!Array.isArray(path)||path.length<2)return [];const out=[];let i=0;while(i<path.length-1){let n=Math.min(path.length-1,i+maxVia+1);out.push(path.slice(i,n+1));i=n}return out}
 function coord(p){if(!p||!Number.isFinite(p.lat)||!Number.isFinite(p.lng)||p.lat<31.43||p.lat>44.35||p.lng<122.37||p.lng>132)throw Error('coordinate');return p}
 function handoff(d,path,provider,appname='https://doragagil.example.invalid'){
@@ -47,5 +57,5 @@ function handoff(d,path,provider,appname='https://doragagil.example.invalid'){
  return {path:segment,url:u,names:pp.map(p=>p.name).join(' → ')};
  })
 }
-return {escape,readData,metric,calculate,scenicPlan,decisionOptions,chunks,handoff,mins,km};
+return {escape,readData,metric,calculate,scenicPlan,decisionOptions,recommendPolicy,chunks,handoff,mins,km};
 })();if(typeof module!=='undefined')module.exports=Road;

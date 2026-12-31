@@ -1,10 +1,31 @@
-# 돌아가길 — 여유시간을 여행으로
-비공개 개발 후보. 운전 전 공개 등록 지점의 실제 저장 도로 계산과 GenRank 국내 관광명소 질문을 결합합니다. 사용자 위치·사진·계정 정보를 수집하지 않습니다.
+# 돌아가길 V1.4 — 오늘은 어떤 길로 갈까요?
+최단시간이 아니라 여행 목적과 여유시간을 선택하는 강원 드라이브 경로 실증 웹앱입니다. 실시간 길찾기가 아닌 공개 근거와 실제 저장도로망을 비교합니다. 운전 전 공개 등록 지점의 실제 저장 도로 계산과 GenRank 국내 관광명소 질문을 결합합니다. 사용자 위치·사진·계정 정보를 수집하지 않습니다.
 
-## 실행
-node tools/build.js
+## 빠른 실행 (Python 3, Node.js)
+```sh
+# 정적 서비스 (index.html은 생성된 상태)
 python -m http.server 8080
-오프라인 정적 빌드. 실제 로컬 QA: node qa/test.js; CHROME_HEADLESS=/path/to/chrome-headless-shell python qa/browser.py. HTML에 기본 결과 직접 포함하여 JavaScript가 꺼져도 표시. 실제 Chrome 320/390/1440 확인.
+# 재빌드 및 계산 재현
+node tools/build.js
+node qa/test.js
+# 실제 브라우저 QA (Python playwright + Chrome Headless Shell 설치 필요)
+CHROME_HEADLESS=/path/to/chrome-headless-shell python qa/browser.py
+CHROME_HEADLESS=/path/to/chrome-headless-shell python qa/access.py
+```
+브라우저에서 http://localhost:8080/ 접속. API 키 없이 실행하며 외부 API 요청은 하지 않습니다. HTML에 정적 기본 결과 및 시간 비교를 포함해 JavaScript 꺼져도 조회됩니다.
+
+## 소스 구성
+- index.html / style.css / app.js: 화면과 상호작용
+- logic.js: 실제 저장 경로 계산, 목적별 추천 정책, 예산 경계, 내비 URL
+- window.js / assets/*.jpg: 사계절 차창 미리보기(12개 AI 예상 이미지)
+- data/*.json: 공개 POI, 검증 GenRank 정규화 집계, 실제 OSRM 도로 계산
+- tools/build.js, tools/import_genrank.py: 정적 재빌드 및 검증된 집계 로컬 반영(네트워크 없음)
+- tools/attraction-verify-corrected.yml: 기존 실제 공개 검증 코드의 재현 참조; 자동 호출하지 않음
+- qa/test.js, qa/browser.py, qa/access.py, qa/browser-results.json, qa/REVIEW_PUBLIC.md: 계산 및 실제 화면 검증
+
+![동일 52분에서 3개 목적 비교 — 390px 실제 화면](qa/goal-comparison-mobile.jpg)
+
+
 
 ## 실제 데이터 / 계산
 - GenRank.com: https://www.genrank.com/ko-kr/q/travel-attractions-best-general, 2026-12-27 v7.3. data/genrank.json의 mode와 실제 검증 여부를 구별합니다. 공개 질문 일부 관측과 별도 실제 검증을 구분합니다. 최초 승인 GET 검증 ValueError 실패 run https://github.com/w-crown/blind-brew-lab/actions/runs/52876754281, 새 승인 뒤 정정 GET 성공 https://github.com/w-crown/blind-brew-lab/actions/runs/52877600663/job/163698182027#step:2:50. 정확 /api/v2/questions/travel-attractions-best-general/results?language=ko&week=2026-12-27 의 실제 정규화 집계는 안목2, 오죽헌1, 경포대0/경포호0, 정동심곡1. 0은 대상명과 answer role 정확 매칭이 없음이며 실제 본문 언급 전부 아님(공개 페이지 표시명 불일치). 자동 후보군에서 제외. 수동 경유는 가능. 실제 sanitized 원본 data/genrank-api-sanitized.json 및 변환 data/genrank.json. tools/attraction-verify-corrected.yml 는 비밀 없는 공개 실행 코드 참조 https://github.com/w-crown/blind-brew-lab/blob/063268dada006fc84b14c949e9219f183228b064/.github/workflows/tourism-question-verify.yml, 로컬 배포 루트에서는 자동 실행되지 않음. 앱 실행 중 외부 API 요청 없음.
@@ -18,12 +39,12 @@ python -m http.server 8080
 - 외부 데이터 다운로드 스크립트는 별도 승인 플래그 및 정확 요청 상한, 실제 확인된 무료 공개 POI에만 사용. 자동 수집/예약 없음. 공개 앱에서 실시간 OSRM에 직접 접근하지 않음.
 
 ## 확인 안 된 것
-실제 스마트폰 각 내비 앱 열림/경유지 유지, 실시간 교통 정체·통제·기상·주차, 실제 관광 영업, 전국 임의 POI, 사람 사용성 테스트, 대회 점수. 이를 실제 확인했다고 표시하지 않습니다. 외부 공유/공모전 제출 전 사용자 최종 승인 필요.
+실제 스마트폰 각 내비 앱 열림/경유지 유지, 실시간 교통 정체·통제·기상·주차, 실제 관광 영업, 전국 임의 POI, 사람 사용성 테스트, 대회 점수. 이를 실제 확인했다고 표시하지 않습니다. 
 
 ## V1.1 차창 미리보기
 - 금진항→헌화로→심곡항 OSRM 실제 저장 구간 시간 143.9+48.2=192.1초. 전체 원주 출발부터 첫 통과점까지 7455.1초. 시간축은 실제 도로 계산이고 장면 전환 위치는 이해를 돕기 위한 예시이며 GPS 연동이나 실제 시야가 아닙니다.
 - 3장의 original AI 예상풍경(동해 지형 설명 참고, 실제 장소 촬영/현재 기상/방향 아님), 이미지 이동·12배 재생·일시정지·직접 스크럽·구간 선택. 자동재생 없음, 다른 노선이면 재생 중지·차단, 백그라운드 일시정지, 감소된 모션 환경에서 자동 이동/transition 없음. 화면상 좌우 보기는 사진 크롭 이동, 차량 방향별 실사나 로드뷰가 아님.
-- 관광공사 공식 설명 https://korean.visitkorea.or.kr/detail/rem_detail.do?cotid=ffff1046-c005-4dc1-8b71-3dcf1a2e3cbe — AI 그림의 픽셀 출처가 아닌 지형 설명 근거. 이미지 생성 결과 원본 및 최적화 JPEG 포함. 공식 실경관 사진의 정확 촬영 위치를 확인하지 못하여 사용하지 않음.
+- 관광공사 공식 설명 https://korean.visitkorea.or.kr/detail/rem_detail.do?cotid=ffff1046-c005-4dc1-8b71-3dcf1a2e3cbe — AI 그림의 픽셀 출처가 아닌 지형 설명 근거. 서비스에 최적화한 JPEG 12장 포함; 생성 원본 시트는 공개 소스에 포함하지 않습니다. 공식 실경관 사진의 정확 촬영 위치를 확인하지 못하여 사용하지 않음.
 - 브라우저 방문자 외부 API 호출 없음, 사진/영상 다운로드 없이 로컬 정적 파일로 제공. 내비 링크 클릭 시 외부 앱 전달 가능하나 실기 미검증. 실제 내비 가는 길의 안전과 정차 가능성은 확인 필요; 주행 중 조작 금지.
 
 ## V1.2 사계절 차창
@@ -31,3 +52,10 @@ python -m http.server 8080
 
 ## V1.3 여유시간 선택을 첫 화면으로
 동일 원주역→강릉역 비교: 직행 +0분, 안목해변 +41분(구간 합산 주행 953.7초 추가 + 25분 체류), 헌화로 +52분(3072.1초 추가 주행, 체류 0분, named road 1843.1m 실제 응답), 경포·안목 +70분(1497.6초 추가 주행+45분 체류, 수동 후보). 분은 올림 표시이며 판정은 실제 초 단위. 40→41, 51→52, 69→70 경계. 예산 부족 시 자동 후보에서 다른 경로, 저예산으로 유도점 정차/초과 내비 링크 제공 금지. GenRank 정확명 기준 안목 2/6, 오죽헌 1/6, 정동심곡 1/6 인접 근거; 경포대 0은 정확명 불일치로 전체 언급 없음 아님. 관광공사 해안도로 설명 별도. 실제 사진 원문 2022.09 KTO 사진 3212019202209006k, Live Studio, KOGL1; 갤러리 가입·신청 다운로드 조건으로 이미지 복제하지 않고 공식 원문 링크만. 실제 차창·현재 날씨 아님.
+
+## V1.4 같은 52분에서도 목적에 따라 달라지는 길
+- 풍경 좋은 길: 헌화로 실제 해안도로 1.84km 통과, +52분, 177.9km, 주행159분, 체류0분(인접 관광지 정동심곡 바다부채길 GenRank 1/6; 헌화로 자체 추천 수 아님).
+- 추천 관광지: 안목해변 GenRank 정확명 AI 2/6, +41분, 138.1km, 주행124분, 체류25분(구간 합계). 오죽헌은 차량 접근 미확인으로 직접 관광 메뉴에서 안내 링크를 차단. 경포·안목 +70분은 정확명 기준 경포대 0이므로 자동 AI 추천이 아니라 수동 후보.
+- 빠른 도착: 직행 +0분, 128.3km, 주행108분. 세 목적 모두 동일 출발·도착과 같은 실제 자료이며 비교 표의 모든 수치는 계산 함수에서 생성. 풍경목적 51분에서는 안목으로 안전하게 전환, 52분 경계에서 헌화로 가능.
+- 목적과 여유시간만 담은 URL 공유/복원: 방문자가 고른 공개 경로의 조건만 URL 파라미터로 담습니다. 이름, GPS, 계정, 개인 위치, 저장소 전송 없음. 원주→강릉 자동 추천에 한정. 수동/역방향/순환은 링크 생성하지 않음.
+- 전체 브라우저 검수 320/390/1440, 52분 3개 목적별 실제 경유 URL 변화, 공유 링크 복원, 사계절 36 이미지 조합, 오류/빈상태/키보드·44px터치·no-JS. 추가 외부 요청 없음. 실제 사용자 테스트, 실시간 교통, 내비 실기, 새 측정 주 자동 수집은 미검증. 차창 이미지는 AI 예상이며 실제 촬영·날씨·개화 시기를 보장하지 않습니다.
